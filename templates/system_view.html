@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}{{ system }} – {{ settings.app_name }}{% endblock %}
+{% block page_title %}{{ system }}{% endblock %}
+{% block breadcrumb %}
+<a href="{{ url_for('dashboard') }}">Home</a><span class="breadcrumb-sep">/</span><span>{{ system }}</span>
+{% endblock %}
+
+{% block content %}
+{% set c   = SYSTEM_COLORS.get(system, '#888888') %}
+{% set ico = SYSTEM_ICONS.get(system, 'fa-server') %}
+
+<!-- Delete System ID Modal -->
+<div class="modal-overlay" id="delSysModal">
+    <div class="modal-box" style="max-width:400px">
+        <div style="width:58px;height:58px;border-radius:50%;margin:0 auto 16px;
+                    background:rgba(255,77,109,.1);border:2px solid rgba(255,77,109,.25);
+                    display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--danger)">
+            <i class="fas fa-trash"></i>
+        </div>
+        <div class="modal-title">Delete System ID</div>
+        <div class="modal-subtitle">
+            Permanently remove the <strong style="color:{{ c }}">{{ system }}</strong> ID for
+            <strong id="mDelName" style="color:var(--text)"></strong>?
+            This cannot be undone.
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+                    padding:12px 16px;margin:14px 0 20px;text-align:center">
+            <code style="font-size:0.95rem;color:var(--text);font-weight:700" id="mDelId"></code>
+        </div>
+        <div class="modal-actions">
+            <button onclick="closeDelSys()" class="btn btn-ghost"><i class="fas fa-xmark"></i> Cancel</button>
+            <form id="mDelForm" method="POST" style="flex:1">
+                <input type="hidden" name="user_id" id="mDelUserId">
+                <button type="submit" class="btn btn-danger" style="width:100%;justify-content:center">
+                    <i class="fas fa-trash"></i> Yes, Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Header Banner -->
+<div style="background:linear-gradient(135deg,color-mix(in srgb,{{ c }} 15%,var(--surface)),var(--surface));
+            border:1px solid color-mix(in srgb,{{ c }} 30%,transparent);
+            border-radius:var(--radius);padding:20px 24px;margin-bottom:18px;
+            display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px">
+    <div style="display:flex;align-items:center;gap:16px">
+        <div style="width:52px;height:52px;border-radius:14px;
+                    background:linear-gradient(135deg,color-mix(in srgb,{{ c }} 40%,#000),{{ c }});
+                    display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:white;
+                    box-shadow:0 4px 16px color-mix(in srgb,{{ c }} 40%,transparent)">
+            <i class="fas {{ ico }}"></i>
+        </div>
+        <div>
+            <div style="font-family:'Space Grotesk',sans-serif;font-size:1.2rem;font-weight:700;color:var(--text)">{{ system }} ID List</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px">
+                <span style="color:{{ c }};font-weight:600">{{ total_count }}</span> active {{ 'ID' if total_count == 1 else 'IDs' }}
+            </div>
+        </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="{{ url_for('upload') }}?systems={{ system|urlencode }}" class="btn btn-ghost btn-sm">
+            <i class="fas fa-file-arrow-up"></i> Import
+        </a>
+        <a href="{{ url_for('download_template') }}?systems={{ system|urlencode }}" class="btn btn-ghost btn-sm">
+            <i class="fas fa-download"></i> Template
+        </a>
+        <a href="{{ url_for('export_system', system_name=system) }}" class="btn btn-ghost btn-sm">
+            <i class="fas fa-file-export"></i> Export CSV
+        </a>
+        <a href="{{ url_for('add_user') }}" class="btn btn-sm"
+           style="background:linear-gradient(135deg,color-mix(in srgb,{{ c }} 60%,#000),{{ c }});color:white;border:none">
+            <i class="fas fa-plus"></i> Add User
+        </a>
+    </div>
+</div>
+
+<!-- Search Bar -->
+<div class="card" style="margin-bottom:16px">
+    <div class="card-body" style="padding:12px 18px">
+        <form method="GET" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div class="search-wrap" style="flex:1;min-width:200px">
+                <i class="fas fa-search s-icon"></i>
+                <input type="text" name="search" class="form-control"
+                       placeholder="Search name, global ID, section…" value="{{ search }}">
+            </div>
+            <input type="hidden" name="sort" value="{{ sort_by }}">
+            <input type="hidden" name="dir"  value="{{ sort_dir }}">
+            <button type="submit" class="btn btn-ghost btn-sm"><i class="fas fa-search"></i> Search</button>
+            {% if search %}<a href="{{ url_for('system_view', system_name=system) }}" class="btn btn-ghost btn-sm"><i class="fas fa-xmark"></i> Clear</a>{% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Table: No. | Global ID | Name | Email | Section | User Type | Actions -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">
+            <i class="fas {{ ico }}" style="color:{{ c }}"></i>
+            Registered IDs
+            <span class="card-count">{{ records|length }}{% if search %} results{% endif %}</span>
+        </span>
+    </div>
+
+    {% if records %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:48px;text-align:center">No.</th>
+                    <th>
+                        {% set d1='desc' if sort_by=='global_id' and sort_dir=='asc' else 'asc' %}
+                        <a href="?sort=global_id&dir={{ d1 }}&search={{ search }}">
+                            Global ID {% if sort_by=='global_id' %}<i class="fas fa-sort-{{ 'up' if sort_dir=='asc' else 'down' }}" style="color:var(--accent)"></i>{% else %}<i class="fas fa-sort" style="opacity:.3"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        {% set d2='desc' if sort_by=='full_name' and sort_dir=='asc' else 'asc' %}
+                        <a href="?sort=full_name&dir={{ d2 }}&search={{ search }}">
+                            Name {% if sort_by=='full_name' %}<i class="fas fa-sort-{{ 'up' if sort_dir=='asc' else 'down' }}" style="color:var(--accent)"></i>{% else %}<i class="fas fa-sort" style="opacity:.3"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th>Email</th>
+                    <th>Section</th>
+                    <th>User Type</th>
+                    <th style="width:100px"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td style="text-align:center;font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--text-muted)">{{ loop.index }}</td>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:7px">
+                            <span style="width:6px;height:6px;border-radius:50%;background:{{ c }};flex-shrink:0"></span>
+                            <code style="font-size:0.84rem;font-weight:600;color:var(--text)">{{ r.global_id }}</code>
+                        </div>
+                        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:1px;padding-left:13px">
+                            {{ system }} ID: <code style="color:{{ c }}">{{ r.system_id }}</code>
+                        </div>
+                    </td>
+                    <td style="font-weight:600;color:var(--text);font-size:0.855rem">{{ r.full_name }}</td>
+                    <td style="font-size:0.82rem;color:var(--text-dim)">{{ r.email or '—' }}</td>
+                    <td>
+                        {% if r.section %}
+                        <span style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:2px 9px;font-size:0.76rem;color:var(--text-dim)">{{ r.section }}</span>
+                        {% else %}<span style="color:var(--text-muted)">—</span>{% endif %}
+                    </td>
+                    <td>
+                        <span style="background:color-mix(in srgb,{{ c }} 10%,transparent);color:{{ c }};
+                                     border:1px solid color-mix(in srgb,{{ c }} 25%,transparent);
+                                     border-radius:20px;padding:2px 10px;font-size:0.72rem;font-weight:600">
+                            {{ r.user_type or 'Normal User' }}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:4px">
+                            <a href="{{ url_for('user_detail', user_id=r.user_id) }}" class="btn btn-ghost btn-xs" title="View"><i class="fas fa-eye"></i></a>
+                            <a href="{{ url_for('edit_user', user_id=r.user_id) }}"   class="btn btn-ghost btn-xs" title="Edit"><i class="fas fa-pen"></i></a>
+                            <button type="button"
+                                onclick="openDelSys({{ r.user_id }},'{{ r.full_name|replace("'","\\'") }}','{{ r.system_id }}')"
+                                class="btn btn-xs" title="Delete ID"
+                                style="color:var(--danger);background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.2)">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div style="padding:10px 18px;border-top:1px solid var(--border);
+                display:flex;align-items:center;justify-content:space-between;
+                font-size:0.76rem;color:var(--text-muted)">
+        <span><i class="fas fa-circle-info" style="color:var(--info)"></i> Showing {{ records|length }} of {{ total_count }} IDs</span>
+    </div>
+
+    {% else %}
+    <div class="empty-state" style="padding:56px">
+        <i class="fas {{ ico }}" style="color:{{ c }};opacity:.3"></i>
+        <h3>No {{ system }} IDs found{% if search %} for "{{ search }}"{% endif %}</h3>
+        <p>{% if search %}Try a different search term.{% else %}Import a file or add users manually.{% endif %}</p>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+            <a href="{{ url_for('upload') }}?systems={{ system|urlencode }}" class="btn btn-primary"><i class="fas fa-file-arrow-up"></i> Import IDs</a>
+            <a href="{{ url_for('add_user') }}" class="btn btn-ghost"><i class="fas fa-plus"></i> Add User</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function openDelSys(userId, name, sysId) {
+    document.getElementById('mDelName').textContent   = name;
+    document.getElementById('mDelId').textContent     = sysId;
+    document.getElementById('mDelUserId').value       = userId;
+    document.getElementById('mDelForm').action        = '{{ url_for("delete_system_id_from_view", system_name=system) }}';
+    document.getElementById('delSysModal').classList.add('show');
+}
+function closeDelSys() { document.getElementById('delSysModal').classList.remove('show'); }
+document.getElementById('delSysModal').addEventListener('click', function(e){ if(e.target===this) closeDelSys(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeDelSys(); });
+</script>
+{% endblock %}

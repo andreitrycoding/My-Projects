@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Add User – {{ settings.app_name }}{% endblock %}
+{% block page_title %}Add User{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Home</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('users') }}">Users</a><span class="breadcrumb-sep">/</span>Add User{% endblock %}
+
+{% block content %}
+<div style="max-width:800px">
+<form method="POST">
+    <!-- User Info -->
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title"><i class="fas fa-user" style="color:var(--accent)"></i> User Information</span></div>
+        <div class="card-body">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Full Name *</label>
+                    <input type="text" name="full_name" class="form-control" placeholder="e.g. Daisuke Nakayama" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Global ID *</label>
+                    <input type="text" name="global_id" class="form-control" placeholder="e.g. nakayada" required>
+                    <div class="form-hint">Unique login ID used across all systems.</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email Address</label>
+                    <input type="email" name="email" class="form-control" placeholder="name@company.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Section / Department</label>
+                    <input type="text" name="section" class="form-control" placeholder="e.g. IQC/SQC">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">User Type</label>
+                    <select name="user_type" class="form-control">
+                        <option value="Normal User">Normal User</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Superuser">Superuser</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">ADID (Active Directory ID)</label>
+                    <input type="text" name="adid" class="form-control" placeholder="e.g. ADID-JS-001">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System ID Assignments -->
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-server" style="color:var(--accent)"></i> System ID Assignments <span style="font-size:0.78rem;color:var(--text-muted);font-weight:400">(optional — leave blank to skip)</span></span>
+        </div>
+        <div class="card-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+                {% for sys in SYSTEMS %}
+                {% set c    = SYSTEM_COLORS[sys] %}
+                {% set slug = SYSTEM_SLUGS[sys] %}
+                <div style="padding:14px;border-radius:10px;
+                            border:1px solid color-mix(in srgb,{{ c }} 18%,transparent);
+                            background:color-mix(in srgb,{{ c }} 4%,var(--surface2))">
+                    <label class="form-label" style="display:flex;align-items:center;gap:7px;margin-bottom:8px">
+                        <i class="fas {{ SYSTEM_ICONS[sys] }}" style="color:{{ c }}"></i>
+                        <span>{{ sys }}</span>
+                    </label>
+                    <input type="text" name="system_{{ slug }}" class="form-control"
+                           placeholder="Leave blank to skip"
+                           style="font-size:0.82rem">
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:10px">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Create User</button>
+        <a href="{{ url_for('users') }}" class="btn btn-ghost">Cancel</a>
+    </div>
+</form>
+</div>
+{% endblock %}

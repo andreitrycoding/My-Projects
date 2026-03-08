@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Batch Import – {{ settings.app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-file-arrow-up" style="color:var(--accent);margin-right:8px;font-size:0.9rem"></i>Batch Import{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Home</a><span class="breadcrumb-sep">/</span>Batch Import{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start" class="upload-grid">
+
+<!-- ── Left: Upload Form ── -->
+<div>
+<form method="POST" enctype="multipart/form-data" id="uploadForm">
+
+    <!-- Step 1: Select System -->
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+            <span class="card-title">
+                <span style="width:24px;height:24px;background:var(--accent);color:#000;border-radius:50%;
+                             display:inline-flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:800">1</span>
+                Select System to Import Into
+            </span>
+        </div>
+        <div class="card-body">
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:14px">
+                Select one or more systems. Your file must include the matching column (e.g. <code>admin_mes</code> for Administrator(MES)).
+            </p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px" id="sysGrid">
+                {% for sys in SYSTEMS %}
+                {% set c = SYSTEM_COLORS[sys] %}
+                {% set slug = SYSTEM_SLUGS[sys] %}
+                <label style="cursor:pointer" class="sys-selector">
+                    <input type="checkbox" name="target_systems" value="{{ sys }}"
+                           id="sys_{{ slug }}" onchange="updateSysWarning()"
+                           {% if sys in request.args.getlist('systems') %}checked{% endif %}
+                           style="display:none">
+                    <div class="sys-sel-card" style="
+                        border:2px solid color-mix(in srgb,{{ c }} 20%,transparent);
+                        background:color-mix(in srgb,{{ c }} 5%,var(--surface2));
+                        border-radius:10px;padding:12px 10px;text-align:center;transition:all .2s;user-select:none">
+                        <i class="fas {{ SYSTEM_ICONS[sys] }}" style="font-size:1.2rem;color:{{ c }};margin-bottom:7px;display:block"></i>
+                        <div style="font-size:0.78rem;font-weight:700;color:var(--text);line-height:1.2;margin-bottom:3px">{{ sys }}</div>
+                        <div style="font-size:0.62rem;color:var(--text-muted);font-family:'JetBrains Mono',monospace">col: {{ slug }}</div>
+                        <div style="font-size:0.65rem;color:{{ c }};margin-top:2px">{{ sys_counts.get(sys,0) }} IDs</div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+            <div id="sys-warning" style="display:none;margin-top:12px;padding:10px 14px;
+                background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);
+                border-radius:8px;font-size:0.82rem;color:var(--warning)">
+                <i class="fas fa-triangle-exclamation"></i> Please select at least one system.
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 2: Upload File -->
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+            <span class="card-title">
+                <span style="width:24px;height:24px;background:var(--accent);color:#000;border-radius:50%;
+                             display:inline-flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:800">2</span>
+                Upload File
+            </span>
+        </div>
+        <div class="card-body">
+            <label for="fileInput" id="dropZone" style="
+                display:flex;flex-direction:column;align-items:center;justify-content:center;
+                border:2px dashed var(--border-hover);border-radius:12px;padding:32px 20px;
+                cursor:pointer;transition:all .2s;text-align:center;background:var(--surface2)">
+                <i class="fas fa-cloud-arrow-up" style="font-size:2rem;color:var(--accent);margin-bottom:10px;opacity:.7"></i>
+                <div style="font-weight:600;color:var(--text);margin-bottom:3px">
+                    Drop file here or <span style="color:var(--accent)">browse</span>
+                </div>
+                <div style="font-size:0.76rem;color:var(--text-muted)">Supports <strong>.xlsx</strong>, <strong>.xls</strong>, <strong>.csv</strong></div>
+                <div id="fileName" style="margin-top:10px;font-size:0.82rem;color:var(--accent);display:none"></div>
+            </label>
+            <input type="file" id="fileInput" name="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="showFileName(this)">
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="width:100%;padding:13px;font-size:0.95rem" id="submitBtn">
+        <i class="fas fa-upload"></i> Import Users & IDs
+    </button>
+</form>
+</div>
+
+<!-- ── Right: Guide + Templates ── -->
+<div style="display:flex;flex-direction:column;gap:16px">
+
+    <!-- Column Format -->
+    <div class="card">
+        <div class="card-header"><span class="card-title"><i class="fas fa-table" style="color:var(--accent)"></i> Column Format</span></div>
+        <div class="card-body" style="padding:14px">
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:10px">Required &amp; optional columns:</p>
+            <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+                <table style="width:100%;border-collapse:collapse;font-size:0.73rem">
+                    <thead>
+                        <tr style="background:color-mix(in srgb,var(--accent) 10%,var(--surface2))">
+                            <th style="padding:6px 10px;color:var(--accent);text-align:left;border-bottom:1px solid var(--border)">Column</th>
+                            <th style="padding:6px 10px;color:var(--accent);text-align:left;border-bottom:1px solid var(--border)">Req?</th>
+                            <th style="padding:6px 10px;color:var(--accent);text-align:left;border-bottom:1px solid var(--border)">Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 10px"><code>name</code></td><td style="padding:5px 10px;color:var(--danger);font-weight:700">Yes</td><td style="padding:5px 10px;color:var(--text-muted)">Full name</td></tr>
+                        <tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 10px"><code>global_id</code></td><td style="padding:5px 10px;color:var(--danger);font-weight:700">Yes</td><td style="padding:5px 10px;color:var(--text-muted)">Unique login ID</td></tr>
+                        <tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 10px"><code>email</code></td><td style="padding:5px 10px;color:var(--text-muted)">No</td><td style="padding:5px 10px;color:var(--text-muted)">Email address</td></tr>
+                        <tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 10px"><code>section</code></td><td style="padding:5px 10px;color:var(--text-muted)">No</td><td style="padding:5px 10px;color:var(--text-muted)">Dept / section</td></tr>
+                        <tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 10px"><code>user_type</code></td><td style="padding:5px 10px;color:var(--text-muted)">No</td><td style="padding:5px 10px;color:var(--text-muted)">e.g. Normal User</td></tr>
+                        {% for sys in SYSTEMS %}
+                        <tr style="border-bottom:1px solid var(--border)">
+                            <td style="padding:5px 10px">
+                                <code style="color:{{ SYSTEM_COLORS[sys] }};font-size:0.72rem">{{ SYSTEM_SLUGS[sys] }}</code>
+                            </td>
+                            <td style="padding:5px 10px;color:var(--text-muted)">No</td>
+                            <td style="padding:5px 10px;color:var(--text-muted);font-size:0.7rem">{{ sys }} ID</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Sample preview -->
+            <div style="margin-top:12px">
+                <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:7px">Example</div>
+                <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+                    <table style="width:100%;border-collapse:collapse;font-size:0.72rem">
+                        <thead>
+                            <tr style="background:#c8900a">
+                                {% for h in ['No.','Global ID','Name','Email','Section','User type'] %}
+                                <th style="padding:5px 8px;color:#000;font-weight:700;text-align:left;white-space:nowrap;border-right:1px solid rgba(0,0,0,.1)">{{ h }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in [(1,'nakayada','Daisuke','daisuke@company.com','Engineering','Normal User'),(2,'nishidyt','Yutaka','yutaka@company.com','','Normal User'),(3,'hatulaal','Alpie','alpie@company.com','IQC/SQC','Normal User')] %}
+                            <tr style="background:{% if loop.index is odd %}var(--surface2){% else %}var(--surface){% endif %};border-bottom:1px solid var(--border)">
+                                {% for cell in row %}
+                                <td style="padding:4px 8px;border-right:1px solid var(--border);{% if loop.index == 1 %}color:var(--text-muted){% elif loop.index == 2 %}<code>font-family:monospace{% endif %}">{{ cell }}</td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Template Downloads — one per system -->
+    <div class="card">
+        <div class="card-header"><span class="card-title"><i class="fas fa-download" style="color:var(--accent)"></i> Download Template</span></div>
+        <div class="card-body" style="padding:14px">
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:10px">
+                Each template has the correct column for that system.
+            </p>
+            <div style="display:flex;flex-direction:column;gap:5px">
+                {% for sys in SYSTEMS %}
+                {% set c = SYSTEM_COLORS[sys] %}
+                <a href="{{ url_for('download_template') }}?systems={{ sys|urlencode }}"
+                   class="btn btn-ghost btn-sm"
+                   style="justify-content:flex-start;border-color:color-mix(in srgb,{{ c }} 22%,transparent);font-size:0.78rem">
+                    <i class="fas {{ SYSTEM_ICONS[sys] }}" style="color:{{ c }};width:16px;text-align:center"></i>
+                    <span style="flex:1">{{ sys }}</span>
+                    <code style="font-size:0.65rem;color:var(--text-muted)">{{ SYSTEM_SLUGS[sys] }}</code>
+                </a>
+                {% endfor %}
+                <div style="height:1px;background:var(--border);margin:4px 0"></div>
+                <a href="{{ url_for('download_template') }}" class="btn btn-ghost btn-sm" style="justify-content:flex-start">
+                    <i class="fas fa-table" style="color:var(--accent)"></i> All Systems Template
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rules -->
+    <div class="card">
+        <div class="card-header"><span class="card-title"><i class="fas fa-circle-info" style="color:var(--info)"></i> Import Rules</span></div>
+        <div class="card-body" style="padding:14px 18px">
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:0.79rem;color:var(--text-muted)">
+                <div><i class="fas fa-check-circle" style="color:var(--success);margin-right:6px"></i>Existing <code>global_id</code> users get their info updated</div>
+                <div><i class="fas fa-check-circle" style="color:var(--success);margin-right:6px"></i>New users are created automatically</div>
+                <div><i class="fas fa-check-circle" style="color:var(--success);margin-right:6px"></i>System IDs are upserted (insert or update)</div>
+                <div><i class="fas fa-triangle-exclamation" style="color:var(--warning);margin-right:6px"></i>Leave the system column blank to skip that row's ID</div>
+                <div><i class="fas fa-triangle-exclamation" style="color:var(--warning);margin-right:6px"></i>Column header must exactly match the slug shown above</div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<style>
+@media(max-width:900px){.upload-grid{grid-template-columns:1fr !important}}
+input[type=checkbox]:checked + .sys-sel-card {border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)}
+</style>
+<script>
+function showFileName(i){const el=document.getElementById('fileName');if(i.files&&i.files[0]){el.textContent='📎 '+i.files[0].name;el.style.display='block';document.getElementById('dropZone').style.borderColor='var(--accent)'}}
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.style.borderColor='var(--accent)'});
+dz.addEventListener('dragleave',()=>dz.style.borderColor='var(--border-hover)');
+dz.addEventListener('drop',e=>{e.preventDefault();const fi=document.getElementById('fileInput');fi.files=e.dataTransfer.files;showFileName(fi)});
+dz.addEventListener('click',()=>document.getElementById('fileInput').click());
+document.querySelectorAll('.sys-selector input').forEach(cb=>{
+    const card=cb.nextElementSibling;
+    function upd(){card.style.borderColor=cb.checked?'var(--accent)':'';card.style.boxShadow=cb.checked?'0 0 0 1px var(--accent)':''}
+    cb.addEventListener('change',upd);upd();
+});
+function updateSysWarning(){document.getElementById('sys-warning').style.display='none';}
+document.getElementById('uploadForm').addEventListener('submit',function(e){
+    const sel=document.querySelectorAll('input[name=target_systems]:checked');
+    const f=document.getElementById('fileInput').files[0];
+    if(!sel.length){e.preventDefault();document.getElementById('sys-warning').style.display='flex';return}
+    if(!f){e.preventDefault();showToast('warning','Please select a file to upload.','No File Selected');return}
+    document.getElementById('submitBtn').innerHTML='<i class="fas fa-spinner fa-spin"></i> Importing…';
+    document.getElementById('submitBtn').disabled=true;
+});
+</script>
+{% endblock %}

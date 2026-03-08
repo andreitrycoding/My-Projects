@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Manage Admins – {{ settings.app_name }}{% endblock %}
+{% block page_title %}Admin Accounts{% endblock %}
+{% block breadcrumb %}
+<a href="{{ url_for('dashboard') }}">Home</a>
+<span class="breadcrumb-sep">/</span> Admin Accounts
+{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div style="font-size:0.85rem;color:var(--text-muted)">
+        Manage administrator accounts and access levels.
+    </div>
+    <a href="{{ url_for('create_admin') }}" class="btn btn-primary btn-sm">
+        <i class="fas fa-user-plus"></i> Create Admin
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">
+            <i class="fas fa-user-shield" style="color:var(--accent)"></i>
+            All Administrators
+            <span class="card-count">{{ admins|length }}</span>
+        </span>
+    </div>
+
+    {% if admins %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Administrator</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Last Login</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for adm in admins %}
+                <tr>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <div style="width:38px;height:38px;border-radius:50%;flex-shrink:0;
+                                background:{% if adm.role == 'superadmin' %}linear-gradient(135deg,var(--primary),var(--accent)){% else %}linear-gradient(135deg,#3730a3,#7c3aed){% endif %};
+                                display:flex;align-items:center;justify-content:center;
+                                font-size:0.9rem;font-weight:800;color:white;
+                                {% if adm.id == session.admin_id %}box-shadow:0 0 0 2px var(--accent){% endif %}">
+                                {{ adm.full_name[0].upper() }}
+                            </div>
+                            <div>
+                                <div style="font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px">
+                                    {{ adm.full_name }}
+                                    {% if adm.id == session.admin_id %}
+                                    <span style="font-size:0.65rem;background:rgba(0,194,255,0.12);color:var(--accent);padding:1px 7px;border-radius:20px;font-weight:700">YOU</span>
+                                    {% endif %}
+                                </div>
+                                <div style="font-size:0.73rem;color:var(--text-muted)">
+                                    @{{ adm.username }} {% if adm.email %}· {{ adm.email }}{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ adm.role }}">
+                            <i class="fas fa-{% if adm.role == 'superadmin' %}crown{% else %}shield{% endif %}"></i>
+                            {{ adm.role | title }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ 'active' if adm.is_active else 'inactive' }}">
+                            <i class="fas fa-circle" style="font-size:0.5rem"></i>
+                            {{ 'Active' if adm.is_active else 'Inactive' }}
+                        </span>
+                    </td>
+                    <td style="font-size:0.78rem;color:var(--text-muted)">
+                        {% if adm.last_login %}
+                        <i class="fas fa-clock" style="font-size:0.7rem;margin-right:3px"></i>
+                        {{ adm.last_login.strftime('%b %d, %Y · %I:%M %p') }}
+                        {% else %}
+                        <span style="color:var(--text-muted)">Never</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size:0.78rem;color:var(--text-muted)">
+                        {{ adm.created_at.strftime('%b %d, %Y') if adm.created_at else '—' }}
+                    </td>
+                    <td>
+                        {% if adm.id != session.admin_id %}
+                        <div style="display:flex;gap:5px;flex-wrap:wrap">
+                            <!-- Reset Password -->
+                            <a href="{{ url_for('reset_admin_password', admin_id=adm.id) }}"
+                               class="btn btn-warning btn-xs" title="Reset Password">
+                                <i class="fas fa-key"></i> Reset PW
+                            </a>
+
+                            <!-- Toggle Active/Inactive -->
+                            <form method="POST" action="{{ url_for('toggle_admin', admin_id=adm.id) }}" style="display:inline">
+                                <button type="submit"
+                                    class="btn btn-xs {{ 'btn-success' if not adm.is_active else 'btn-ghost' }}"
+                                    title="{{ 'Activate' if not adm.is_active else 'Deactivate' }}"
+                                    onclick="return confirm('{{ 'Activate' if not adm.is_active else 'Deactivate' }} {{ adm.username }}?')">
+                                    <i class="fas fa-{{ 'check' if not adm.is_active else 'ban' }}"></i>
+                                    {{ 'Activate' if not adm.is_active else 'Disable' }}
+                                </button>
+                            </form>
+
+                            <!-- Delete -->
+                            <form method="POST" action="{{ url_for('delete_admin', admin_id=adm.id) }}" style="display:inline">
+                                <button type="submit" class="btn btn-danger btn-xs" title="Delete Admin"
+                                    onclick="return confirm('Permanently delete admin \'{{ adm.username }}\'? This cannot be undone.')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <div style="display:flex;gap:5px">
+                            <a href="{{ url_for('profile') }}" class="btn btn-ghost btn-xs">
+                                <i class="fas fa-circle-user"></i> My Profile
+                            </a>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Legend -->
+    <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+        <span style="font-size:0.73rem;color:var(--text-muted)">
+            <i class="fas fa-crown" style="color:var(--accent)"></i> Superadmin — full access including admin management & settings
+        </span>
+        <span style="font-size:0.73rem;color:var(--text-muted)">
+            <i class="fas fa-shield" style="color:#a78bfa"></i> Admin — user management only
+        </span>
+        <span style="font-size:0.73rem;color:var(--text-muted);margin-left:auto">
+            <i class="fas fa-key" style="color:var(--warning)"></i> Reset PW — set a new password for that admin
+        </span>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-user-shield"></i>
+        <h3>No admin accounts found</h3>
+        <p>Create the first administrator account to get started.</p>
+        <a href="{{ url_for('create_admin') }}" class="btn btn-primary" style="margin-top:12px">
+            <i class="fas fa-plus"></i> Create Admin
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Info box -->
+<div style="margin-top:16px;padding:14px 18px;background:rgba(0,194,255,0.04);border:1px solid rgba(0,194,255,0.1);border-radius:10px;font-size:0.8rem;color:var(--text-muted)">
+    <i class="fas fa-shield-halved" style="color:var(--accent)"></i>
+    <strong style="color:var(--text-dim)">Password Reset:</strong>
+    Any admin can reset another admin's password. Superadmins can reset anyone. Regular admins cannot reset a superadmin's password.
+    To change your own password, use <a href="{{ url_for('profile') }}" style="color:var(--accent)">My Profile</a>.
+</div>
+{% endblock %}

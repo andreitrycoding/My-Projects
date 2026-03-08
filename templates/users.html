@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Users – {{ settings.app_name }}{% endblock %}
+{% block page_title %}All Users{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Home</a><span class="breadcrumb-sep">/</span>Users{% endblock %}
+
+{% block content %}
+<!-- Delete User Modal -->
+<div class="modal-overlay" id="delUserModal">
+    <div class="modal-box" style="max-width:400px">
+        <div style="width:58px;height:58px;border-radius:50%;margin:0 auto 16px;
+                    background:rgba(255,77,109,.1);border:2px solid rgba(255,77,109,.25);
+                    display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--danger)">
+            <i class="fas fa-user-slash"></i>
+        </div>
+        <div class="modal-title">Delete User</div>
+        <div class="modal-subtitle">
+            Permanently delete <strong id="mUserName" style="color:var(--text)"></strong>
+            and <strong>all their system IDs</strong>? This cannot be undone.
+        </div>
+        <div class="modal-actions">
+            <button onclick="closeDelUser()" class="btn btn-ghost"><i class="fas fa-xmark"></i> Cancel</button>
+            <form id="mUserForm" method="POST" style="flex:1">
+                <button type="submit" class="btn btn-danger" style="width:100%;justify-content:center">
+                    <i class="fas fa-trash"></i> Yes, Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="section-header">
+    <div class="search-wrap" style="min-width:240px;flex:1;max-width:400px">
+        <form method="GET">
+            <i class="fas fa-search s-icon"></i>
+            <input type="text" name="search" class="form-control" placeholder="Search name, ID, email…" value="{{ search }}">
+        </form>
+    </div>
+    <div style="display:flex;gap:8px">
+        {% if search %}<a href="{{ url_for('users') }}" class="btn btn-ghost btn-sm"><i class="fas fa-xmark"></i> Clear</a>{% endif %}
+        <a href="{{ url_for('upload') }}"   class="btn btn-ghost btn-sm"><i class="fas fa-file-arrow-up"></i> Import</a>
+        <a href="{{ url_for('add_user') }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add User</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">Users <span class="card-count">{{ users|length }}</span></span>
+        {% if search %}<span style="font-size:0.78rem;color:var(--text-muted)">Results for "<strong style="color:var(--text)">{{ search }}</strong>"</span>{% endif %}
+    </div>
+    {% if users %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Section</th>
+                    <th>User Type</th>
+                    <th>Systems</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <div style="width:36px;height:36px;border-radius:50%;flex-shrink:0;
+                                background:linear-gradient(135deg,var(--primary),var(--accent));
+                                display:flex;align-items:center;justify-content:center;
+                                font-size:0.85rem;font-weight:700;color:white">{{ u.full_name[0].upper() }}</div>
+                            <div>
+                                <div style="font-weight:600;color:var(--text)">{{ u.full_name }}</div>
+                                <div style="font-size:0.74rem;color:var(--text-muted)">
+                                    <code>{{ u.global_id }}</code>
+                                    {% if u.email %} · {{ u.email }}{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td style="font-size:0.83rem;color:var(--text-dim)">{{ u.section or '—' }}</td>
+                    <td>
+                        <span style="font-size:0.74rem;color:var(--text-muted);
+                            background:var(--surface2);border:1px solid var(--border);
+                            border-radius:20px;padding:2px 9px">
+                            {{ u.user_type or 'Normal User' }}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:3px;flex-wrap:wrap">
+                            {% if u.systems %}
+                                {% for sys in u.systems %}{% if sys %}
+                                <span style="font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:20px;white-space:nowrap;
+                                    background:color-mix(in srgb,{{ SYSTEM_COLORS.get(sys,'#888') }} 12%,transparent);
+                                    color:{{ SYSTEM_COLORS.get(sys,'#888') }};
+                                    border:1px solid color-mix(in srgb,{{ SYSTEM_COLORS.get(sys,'#888') }} 25%,transparent)">
+                                    {{ sys }}
+                                </span>
+                                {% endif %}{% endfor %}
+                            {% else %}<span style="font-size:0.78rem;color:var(--text-muted)">None</span>{% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:4px">
+                            <a href="{{ url_for('user_detail', user_id=u.id) }}" class="btn btn-ghost btn-xs" title="View"><i class="fas fa-eye"></i></a>
+                            <a href="{{ url_for('edit_user',   user_id=u.id) }}" class="btn btn-ghost btn-xs" title="Edit"><i class="fas fa-pen"></i></a>
+                            <button type="button"
+                                onclick="openDelUser({{ u.id }},'{{ u.full_name|replace("'","\\'") }}')"
+                                class="btn btn-xs" title="Delete"
+                                style="color:var(--danger);background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.2)">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-users"></i>
+        <h3>{% if search %}No users match "{{ search }}"{% else %}No users yet{% endif %}</h3>
+        {% if not search %}<a href="{{ url_for('add_user') }}" class="btn btn-primary" style="margin-top:12px"><i class="fas fa-plus"></i> Add User</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function openDelUser(id, name) {
+    document.getElementById('mUserName').textContent = name;
+    document.getElementById('mUserForm').action = '/users/' + id + '/delete';
+    document.getElementById('delUserModal').classList.add('show');
+}
+function closeDelUser() { document.getElementById('delUserModal').classList.remove('show'); }
+document.getElementById('delUserModal').addEventListener('click', function(e){ if(e.target===this) closeDelUser(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeDelUser(); });
+</script>
+{% endblock %}

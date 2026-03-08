@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}My Profile – IDM System{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Home</a> / My Profile{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:280px 1fr;gap:20px;align-items:start" class="profile-grid">
+
+    <!-- Profile Card -->
+    <div>
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-body" style="text-align:center;padding:30px 22px">
+                <div style="width:80px;height:80px;border-radius:50%;
+                    background:{% if admin.role == 'superadmin' %}linear-gradient(135deg,#0f4c81,#00c2ff){% else %}linear-gradient(135deg,#3730a3,#7c3aed){% endif %};
+                    display:flex;align-items:center;justify-content:center;
+                    font-family:'Space Grotesk',sans-serif;font-size:2rem;font-weight:700;
+                    color:white;margin:0 auto 16px">
+                    {{ admin.full_name[0] }}
+                </div>
+                <div style="font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:4px">{{ admin.full_name }}</div>
+                <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px">{{ admin.email or 'No email set' }}</div>
+                {% if admin.role == 'superadmin' %}
+                <span class="badge badge-superadmin"><i class="fas fa-shield-halved"></i> Superadmin</span>
+                {% else %}
+                <span class="badge badge-admin"><i class="fas fa-user-shield"></i> Admin</span>
+                {% endif %}
+            </div>
+            <div style="border-top:1px solid var(--border);padding:16px 20px">
+                <div style="display:flex;flex-direction:column;gap:10px;font-size:0.82rem">
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Username</span>
+                        <code style="color:var(--accent)">{{ admin.username }}</code>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Status</span>
+                        <span class="badge badge-active">Active</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Member since</span>
+                        <span style="color:var(--text-dim)">{{ admin.created_at.strftime('%b %Y') if admin.created_at else '—' }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Last login</span>
+                        <span style="color:var(--text-dim)">{{ admin.last_login.strftime('%b %d, %H:%M') if admin.last_login else 'Never' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Forms -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+
+        <!-- Update Info -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-pen" style="color:var(--accent);margin-right:8px"></i>Update Profile Info</span>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="action" value="update_info">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" value="{{ admin.full_name }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email Address</label>
+                            <input type="email" name="email" class="form-control" value="{{ admin.email or '' }}" placeholder="admin@company.com">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Changes</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Change Password -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-lock" style="color:var(--accent);margin-right:8px"></i>Change Password</span>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="action" value="change_password">
+                    <div class="form-group">
+                        <label class="form-label">Current Password</label>
+                        <div style="position:relative">
+                            <input type="password" name="current_password" id="cpw" class="form-control" placeholder="Enter current password" required>
+                            <button type="button" onclick="togglePw('cpw')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer">
+                                <i class="fas fa-eye" id="cpw-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">New Password</label>
+                            <div style="position:relative">
+                                <input type="password" name="new_password" id="npw" class="form-control" placeholder="Min. 8 characters" required oninput="checkStrength(this.value)">
+                                <button type="button" onclick="togglePw('npw')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer">
+                                    <i class="fas fa-eye" id="npw-icon"></i>
+                                </button>
+                            </div>
+                            <div style="margin-top:8px;height:4px;background:var(--surface2);border-radius:4px;overflow:hidden">
+                                <div id="strength-bar" style="height:100%;width:0;border-radius:4px;transition:all 0.3s"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Confirm New Password</label>
+                            <input type="password" name="confirm_password" id="cfpw" class="form-control" placeholder="Re-enter new password" required oninput="checkMatch()">
+                            <div id="match-text" style="font-size:0.72rem;margin-top:4px"></div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-key"></i> Change Password</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+@media (max-width: 800px) {
+    .profile-grid { grid-template-columns: 1fr !important; }
+}
+</style>
+<script>
+function togglePw(id) {
+    const inp = document.getElementById(id);
+    const ico = document.getElementById(id + '-icon');
+    if (inp.type === 'password') { inp.type = 'text'; ico.className = 'fas fa-eye-slash'; }
+    else { inp.type = 'password'; ico.className = 'fas fa-eye'; }
+}
+function checkStrength(pw) {
+    const bar = document.getElementById('strength-bar');
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (pw.length >= 12) score++;
+    if (/[A-Z]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    const colors = ['transparent','var(--danger)','var(--warning)','#60a5fa','var(--success)'];
+    const widths  = ['0%','25%','50%','75%','100%'];
+    const i = Math.min(score, 4);
+    bar.style.width = widths[i]; bar.style.background = colors[i];
+}
+function checkMatch() {
+    const pw1 = document.getElementById('npw').value;
+    const pw2 = document.getElementById('cfpw').value;
+    const el  = document.getElementById('match-text');
+    if (!pw2) { el.textContent = ''; return; }
+    if (pw1 === pw2) { el.textContent = '✓ Passwords match'; el.style.color = 'var(--success)'; }
+    else             { el.textContent = '✗ Do not match'; el.style.color = 'var(--danger)'; }
+}
+</script>
+{% endblock %}

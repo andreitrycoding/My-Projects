@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}{{ user.full_name }} – {{ settings.app_name }}{% endblock %}
+{% block page_title %}{{ user.full_name }}{% endblock %}
+{% block breadcrumb %}
+<a href="{{ url_for('dashboard') }}">Home</a><span class="breadcrumb-sep">/</span>
+<a href="{{ url_for('users') }}">Users</a><span class="breadcrumb-sep">/</span>{{ user.full_name }}
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Delete System ID Modal ── -->
+<div class="modal-overlay" id="deleteSystemModal">
+    <div class="modal-box" style="max-width:400px">
+        <div style="width:60px;height:60px;border-radius:50%;margin:0 auto 16px;
+                    background:rgba(255,77,109,.1);border:2px solid rgba(255,77,109,.25);
+                    display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--danger)">
+            <i class="fas fa-trash"></i>
+        </div>
+        <div class="modal-title">Delete System ID</div>
+        <div class="modal-subtitle">
+            Permanently remove the <strong id="modalSysName" style="color:var(--text)"></strong> ID from <strong>{{ user.full_name }}</strong>?
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+                    padding:12px 18px;margin:14px 0 20px;display:flex;align-items:center;gap:12px">
+            <div id="modalSysIconWrap" style="width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;flex-shrink:0">
+                <i id="modalSysIcon" class="fas fa-server"></i>
+            </div>
+            <div>
+                <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px" id="modalSysLabel"></div>
+                <code style="font-size:0.92rem;color:var(--text);font-weight:700" id="modalSysIdVal"></code>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button onclick="closeDeleteModal()" class="btn btn-ghost"><i class="fas fa-xmark"></i> Cancel</button>
+            <form id="deleteSystemForm" method="POST" style="flex:1">
+                <input type="hidden" name="system" id="deleteSystemInput">
+                <button type="submit" class="btn btn-danger" style="width:100%;justify-content:center">
+                    <i class="fas fa-trash"></i> Yes, Delete
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ── Delete User Modal ── -->
+<div class="modal-overlay" id="deleteUserModal">
+    <div class="modal-box" style="max-width:400px">
+        <div style="width:60px;height:60px;border-radius:50%;margin:0 auto 16px;
+                    background:rgba(255,77,109,.1);border:2px solid rgba(255,77,109,.25);
+                    display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--danger)">
+            <i class="fas fa-user-slash"></i>
+        </div>
+        <div class="modal-title">Delete User</div>
+        <div class="modal-subtitle">
+            Permanently delete <strong>{{ user.full_name }}</strong> and all their system IDs?
+            <br><span style="color:var(--danger);font-size:0.82rem">This cannot be undone.</span>
+        </div>
+        <div class="modal-actions">
+            <button onclick="document.getElementById('deleteUserModal').classList.remove('show')" class="btn btn-ghost"><i class="fas fa-xmark"></i> Cancel</button>
+            <form method="POST" action="{{ url_for('delete_user', user_id=user.id) }}" style="flex:1">
+                <button type="submit" class="btn btn-danger" style="width:100%;justify-content:center">
+                    <i class="fas fa-trash"></i> Yes, Delete User
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ── Main Layout ── -->
+<div style="display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start" class="detail-grid">
+
+    <!-- Left: Profile Card -->
+    <div>
+        <div class="card" style="margin-bottom:14px">
+            <div class="card-body" style="text-align:center;padding:28px 20px">
+                <div style="width:72px;height:72px;border-radius:50%;margin:0 auto 14px;
+                    background:linear-gradient(135deg,var(--primary),var(--accent));
+                    display:flex;align-items:center;justify-content:center;
+                    font-family:'Space Grotesk',sans-serif;font-size:1.8rem;font-weight:700;color:white;
+                    box-shadow:0 4px 20px rgba(0,194,255,.3)">{{ user.full_name[0].upper() }}</div>
+                <div style="font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:4px">{{ user.full_name }}</div>
+                <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px">{{ user.email or 'No email' }}</div>
+                <span class="badge badge-active"><i class="fas fa-circle" style="font-size:.4rem"></i> Active</span>
+            </div>
+            <div style="border-top:1px solid var(--border);padding:14px 18px">
+                <div style="display:flex;flex-direction:column;gap:10px;font-size:0.82rem">
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Global ID</span><code>{{ user.global_id }}</code>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">ADID</span>
+                        {% if user.adid %}<code style="color:var(--info)">{{ user.adid }}</code>{% else %}<span style="color:var(--text-muted)">—</span>{% endif %}
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Section</span>
+                        <span style="color:var(--text-dim)">{{ user.section or '—' }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">User Type</span>
+                        <span style="color:var(--text-dim)">{{ user.user_type or 'Normal User' }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Added</span>
+                        <span style="color:var(--text-dim)">{{ user.created_at.strftime('%b %d, %Y') if user.created_at else '—' }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="color:var(--text-muted)">Active IDs</span>
+                        <span style="color:var(--text-dim);font-weight:600">{{ ids|selectattr('is_active')|list|length }}</span>
+                    </div>
+                </div>
+            </div>
+            <div style="border-top:1px solid var(--border);padding:12px 16px;display:flex;gap:8px">
+                <a href="{{ url_for('edit_user', user_id=user.id) }}" class="btn btn-ghost btn-sm" style="flex:1;justify-content:center">
+                    <i class="fas fa-pen"></i> Edit
+                </a>
+                <button type="button"
+                    onclick="document.getElementById('deleteUserModal').classList.add('show')"
+                    class="btn btn-danger btn-sm" style="flex:1;justify-content:center">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: System ID Cards -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">
+                    <i class="fas fa-server" style="color:var(--accent)"></i> System ID Assignments
+                </span>
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span class="card-count">{{ ids|selectattr('is_active')|list|length }} / {{ SYSTEMS|length }}</span>
+                    <a href="{{ url_for('edit_user', user_id=user.id) }}" class="btn btn-ghost btn-sm">
+                        <i class="fas fa-plus"></i> Add / Edit
+                    </a>
+                </div>
+            </div>
+
+            {% if ids %}
+            <div style="padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px" class="sys-id-grid">
+                {% for id_row in ids %}
+                {% set c   = SYSTEM_COLORS.get(id_row.system, '#888888') %}
+                {% set ico = SYSTEM_ICONS.get(id_row.system,  'fa-server') %}
+                <div style="padding:14px;border-radius:12px;
+                            border:1px solid color-mix(in srgb,{{ c }} 25%,transparent);
+                            background:color-mix(in srgb,{{ c }} 5%,var(--surface2));
+                            display:flex;flex-direction:column;gap:0;transition:all .2s" class="sys-id-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                        <span style="font-size:0.72rem;font-weight:700;padding:2px 9px;border-radius:20px;
+                            background:color-mix(in srgb,{{ c }} 15%,transparent);
+                            color:{{ c }};border:1px solid color-mix(in srgb,{{ c }} 25%,transparent)">
+                            <i class="fas {{ ico }}"></i> {{ id_row.system }}
+                        </span>
+                        <span class="badge badge-{{ 'active' if id_row.is_active else 'inactive' }}" style="font-size:0.62rem">
+                            {{ 'Active' if id_row.is_active else 'Removed' }}
+                        </span>
+                    </div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:0.9rem;color:var(--text);font-weight:700;margin-bottom:5px;word-break:break-all">
+                        {{ id_row.system_id }}
+                    </div>
+                    <div style="font-size:0.69rem;color:var(--text-muted);margin-bottom:12px;flex:1">
+                        By <strong style="color:var(--text-dim)">{{ id_row.created_by_name or 'system' }}</strong>
+                        {% if id_row.created_at %} · {{ id_row.created_at.strftime('%b %d, %Y') }}{% endif %}
+                    </div>
+                    {% if id_row.is_active %}
+                    <button type="button"
+                        onclick="confirmDeleteSystemId({{ user.id }},'{{ id_row.system|replace("'","\\'") }}','{{ id_row.system_id|replace("'","\\'") }}','{{ ico }}','{{ c }}')"
+                        class="btn btn-xs"
+                        style="width:100%;justify-content:center;background:rgba(255,77,109,.07);
+                               color:var(--danger);border:1px solid rgba(255,77,109,.2);padding:8px;font-size:0.77rem">
+                        <i class="fas fa-trash-can"></i> Delete {{ id_row.system }} ID
+                    </button>
+                    {% else %}
+                    <div style="text-align:center;font-size:0.74rem;color:var(--text-muted);
+                                padding:7px;background:var(--surface);border-radius:6px;border:1px solid var(--border)">
+                        <i class="fas fa-ban"></i> Removed
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            <div style="padding:10px 18px;border-top:1px solid var(--border);font-size:0.75rem;color:var(--text-muted)">
+                <i class="fas fa-circle-info" style="color:var(--info)"></i>
+                Deleting a system ID permanently removes it. Reassign via <a href="{{ url_for('edit_user', user_id=user.id) }}" style="color:var(--accent)">Edit User</a>.
+            </div>
+            {% else %}
+            <div class="empty-state" style="padding:48px">
+                <i class="fas fa-server"></i>
+                <h3>No system IDs assigned</h3>
+                <a href="{{ url_for('edit_user', user_id=user.id) }}" class="btn btn-primary" style="margin-top:14px">
+                    <i class="fas fa-plus"></i> Assign System IDs
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+@media(max-width:800px){.detail-grid{grid-template-columns:1fr !important}}
+@media(max-width:540px){.sys-id-grid{grid-template-columns:1fr !important}}
+.sys-id-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+</style>
+
+<script>
+function confirmDeleteSystemId(userId, system, systemId, icon, color) {
+    document.getElementById('modalSysName').textContent  = system;
+    document.getElementById('modalSysLabel').textContent = system + ' ID';
+    document.getElementById('modalSysIdVal').textContent = systemId;
+    document.getElementById('modalSysIcon').className    = 'fas ' + icon;
+    document.getElementById('modalSysIconWrap').style.background = 'linear-gradient(135deg,' + color + '99,' + color + ')';
+    document.getElementById('deleteSystemInput').value   = system;
+    document.getElementById('deleteSystemForm').action   = '/users/' + userId + '/delete-system-id';
+    document.getElementById('deleteSystemModal').classList.add('show');
+}
+function closeDeleteModal() { document.getElementById('deleteSystemModal').classList.remove('show'); }
+document.getElementById('deleteSystemModal').addEventListener('click', function(e){ if(e.target===this) closeDeleteModal(); });
+document.getElementById('deleteUserModal').addEventListener('click', function(e){ if(e.target===this) document.getElementById('deleteUserModal').classList.remove('show'); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ closeDeleteModal(); document.getElementById('deleteUserModal').classList.remove('show'); }});
+</script>
+{% endblock %}

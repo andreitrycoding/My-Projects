@@ -1,0 +1,16 @@
+# ─── ID Management System – Python 3.14 Compatible Dependencies ───────────────
+# Install with: pip install -r requirements.txt
+
+flask>=3.1.0
+psycopg[binary]>=3.2.0          # psycopg3 — replaces psycopg2, native Python 3.14 support
+pandas>=2.2.3
+openpyxl>=3.1.5
+werkzeug>=3.1.0
+
+# ─── Notes ────────────────────────────────────────────────────────────────────
+# Python 3.14 changes accounted for in this project:
+#   - psycopg3 (psycopg[binary]) replaces psycopg2-binary
+#   - Modern union type hints: str | None instead of Optional[str]
+#   - datetime.now(timezone.utc) instead of deprecated datetime.utcnow()
+#   - No removed stdlib modules (cgi, cgitb, imp, etc.)
+#   - f-strings and match/case used throughout

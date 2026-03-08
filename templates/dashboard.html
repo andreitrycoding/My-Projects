@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – {{ settings.app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-house" style="color:var(--accent);margin-right:8px;font-size:0.9rem"></i>Dashboard{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Home</a> <span class="breadcrumb-sep">/</span> Dashboard{% endblock %}
+
+{% block content %}
+{% if show_login_toast %}
+<script>
+setTimeout(() => {
+    showToast('success',
+        'Welcome back, <strong>{{ session.admin_name }}</strong>! Signed in as <strong>{{ session.role }}</strong>.',
+        '🔐 Signed In Successfully', 6000);
+}, 300);
+</script>
+{% endif %}
+
+<!-- ── Stat Cards ── -->
+<div class="stats-grid" id="statsGrid">
+
+    <!-- TOTAL card — always visible, click to expand/collapse system cards -->
+    <div class="stat-card total" id="totalCard" onclick="toggleSystemCards()"
+         style="cursor:pointer;position:relative" title="Click to show/hide system breakdown">
+        <div class="stat-label">
+            <span class="stat-label-dot" style="background:var(--accent)"></span>
+            Total Active IDs
+            <span id="expandHint" style="margin-left:auto;font-size:0.6rem;color:var(--accent);
+                                          background:rgba(0,194,255,.1);border:1px solid rgba(0,194,255,.2);
+                                          padding:1px 6px;border-radius:20px;white-space:nowrap">
+
+            </span>
+        </div>
+        <div class="stat-value" data-target="{{ stats.get('total', 0) }}">{{ stats.get('total', 0) }}</div>
+        <i class="fas fa-id-badge stat-icon" style="color:var(--accent)"></i>
+        <!-- expand arrow -->
+        <i class="fas fa-chevron-down" id="expandChevron"
+           style="position:absolute;bottom:10px;right:12px;font-size:0.7rem;
+                  color:var(--accent);opacity:.6;transition:transform .3s"></i>
+    </div>
+
+    <!-- System cards — hidden by default, shown on click -->
+    <div id="systemCardsWrapper" style="display:contents">
+        {% for sys in SYSTEMS %}
+        {% set c = SYSTEM_COLORS[sys] %}
+        <a href="{{ url_for('system_view', system_name=sys) }}" class="stat-card sys-stat-card"
+           style="display:none;border-color:color-mix(in srgb,{{ c }} 20%,var(--border))">
+            <div class="stat-label">
+                <span class="stat-label-dot" style="background:{{ c }}"></span>
+                {{ sys }}
+            </div>
+            <div class="stat-value" data-target="{{ stats.get(sys, 0) }}" style="color:{{ c }}">{{ stats.get(sys, 0) }}</div>
+            <i class="fas {{ SYSTEM_ICONS[sys] }} stat-icon" style="color:{{ c }}"></i>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ── Row 2 ── -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px" class="two-col">
+    <!-- System Distribution -->
+    <div class="card">
+        <div class="card-header"><span class="card-title"><i class="fas fa-chart-pie" style="color:var(--accent)"></i> System Distribution</span></div>
+        <div class="card-body">
+            {% set total_safe = [stats.get('total', 0), 1]|max %}
+            {% for sys in SYSTEMS %}
+            {% set count = stats.get(sys, 0) %}
+            {% set pct = ((count / total_safe) * 100)|round(1) %}
+            {% set c = SYSTEM_COLORS[sys] %}
+            <div style="margin-bottom:11px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                    <a href="{{ url_for('system_view', system_name=sys) }}"
+                       style="font-size:0.76rem;font-weight:600;color:{{ c }};text-decoration:none;
+                              background:color-mix(in srgb,{{ c }} 12%,transparent);
+                              border:1px solid color-mix(in srgb,{{ c }} 25%,transparent);
+                              padding:2px 8px;border-radius:20px;white-space:nowrap;max-width:180px;
+                              overflow:hidden;text-overflow:ellipsis;display:block">{{ sys }}</a>
+                    <span style="font-size:0.73rem;color:var(--text-muted);font-family:'JetBrains Mono',monospace;flex-shrink:0;margin-left:6px">
+                        {{ count }} <span style="opacity:.45">/ {{ pct }}%</span>
+                    </span>
+                </div>
+                <div style="background:var(--surface2);border-radius:20px;height:4px;overflow:hidden">
+                    <div style="height:100%;width:{{ pct }}%;background:{{ c }};border-radius:20px;transition:width .8s ease"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <div class="card-header"><span class="card-title"><i class="fas fa-bolt" style="color:var(--accent)"></i> Quick Actions</span></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+            <a href="{{ url_for('add_user') }}"     class="btn btn-primary"><i class="fas fa-user-plus"></i> Add New User & Assign IDs</a>
+            <a href="{{ url_for('upload') }}"       class="btn btn-ghost" style="border-color:rgba(0,194,255,.2);color:var(--accent)"><i class="fas fa-file-arrow-up"></i> Batch Import from File</a>
+            <a href="{{ url_for('users') }}"        class="btn btn-ghost"><i class="fas fa-users"></i> View All Users</a>
+            <a href="{{ url_for('activity_log') }}" class="btn btn-ghost"><i class="fas fa-clock-rotate-left"></i> View Activity Log</a>
+            {% if session.role == 'superadmin' %}
+            <div style="height:1px;background:var(--border);margin:2px 0"></div>
+            <a href="{{ url_for('create_admin') }}" class="btn btn-ghost"><i class="fas fa-user-shield"></i> Create Admin Account</a>
+            <a href="{{ url_for('settings') }}"     class="btn btn-ghost"><i class="fas fa-sliders"></i> App Settings</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ── Row 3 ── -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px" class="two-col">
+    <!-- Recent Assignments -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--accent)"></i> Recent Assignments</span>
+            <a href="{{ url_for('users') }}" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        {% if recent %}
+        <div class="table-wrap"><table>
+            <thead><tr><th>Name</th><th>System</th><th>ID</th><th>Date</th></tr></thead>
+            <tbody>
+            {% for r in recent %}
+            <tr>
+                <td>
+                    <div style="font-weight:600;color:var(--text);font-size:0.84rem">{{ r.full_name }}</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">{{ r.global_id }}</div>
+                </td>
+                <td>
+                    <span style="font-size:0.72rem;font-weight:600;padding:2px 8px;border-radius:20px;
+                        background:color-mix(in srgb,{{ SYSTEM_COLORS.get(r.system,'#888') }} 12%,transparent);
+                        color:{{ SYSTEM_COLORS.get(r.system,'#888') }};
+                        border:1px solid color-mix(in srgb,{{ SYSTEM_COLORS.get(r.system,'#888') }} 25%,transparent)">
+                        {{ r.system }}
+                    </span>
+                </td>
+                <td><code style="font-size:0.78rem">{{ r.system_id }}</code></td>
+                <td style="font-size:0.73rem;color:var(--text-muted)">{{ r.created_at.strftime('%b %d') }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}
+        <div class="empty-state" style="padding:32px"><i class="fas fa-inbox"></i><h3>No assignments yet</h3></div>
+        {% endif %}
+    </div>
+
+    <!-- Activity Feed -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-list-check" style="color:var(--accent)"></i> Recent Activity</span>
+            <a href="{{ url_for('activity_log') }}" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        {% set action_colors = {'LOGIN':'#60a5fa','LOGOUT':'#94a3b8','ADD_USER':'#4ade80','EDIT_USER':'#fbbf24','DELETE_USER':'#f87171','BATCH_UPLOAD':'#34d399','DELETE_SYSTEM_ID':'#fb923c','CREATE_ADMIN':'#a78bfa','UPDATE_SETTINGS':'#00c2ff'} %}
+        {% if activity %}
+        {% for act in activity %}
+        <div style="display:flex;gap:10px;padding:10px 18px;border-bottom:1px solid var(--border)">
+            <div style="width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:5px;background:{{ action_colors.get(act.action,'#6b7a99') }}"></div>
+            <div style="flex:1;min-width:0">
+                <div style="font-size:0.81rem;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ act.details or act.action }}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">{{ act.admin_name or 'System' }} · {{ act.created_at.strftime('%b %d, %H:%M') }}</div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state" style="padding:32px"><i class="fas fa-clock-rotate-left"></i><h3>No activity yet</h3></div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+@media(max-width:700px){.two-col{grid-template-columns:1fr !important}}
+/* Animate system cards appearing */
+.sys-stat-card { animation: fadeSlideIn 0.2s ease both; }
+@keyframes fadeSlideIn {
+    from { opacity:0; transform:translateY(8px) scale(0.97); }
+    to   { opacity:1; transform:translateY(0)   scale(1);    }
+}
+</style>
+
+<script>
+var _sysCardsOpen = false;
+
+function toggleSystemCards() {
+    _sysCardsOpen = !_sysCardsOpen;
+    var cards   = document.querySelectorAll('.sys-stat-card');
+    var chevron = document.getElementById('expandChevron');
+    var hint    = document.getElementById('expandHint');
+
+    cards.forEach(function(card, i) {
+        if (_sysCardsOpen) {
+            card.style.display = 'block';
+            card.style.animationDelay = (i * 0.03) + 's';
+            // Animate the counter for newly shown cards
+            var val = card.querySelector('.stat-value[data-target]');
+            if (val && !val.dataset.animated) {
+                val.dataset.animated = '1';
+                animateCounter(val);
+            }
+        } else {
+            card.style.display = 'none';
+            card.style.animationDelay = '0s';
+        }
+    });
+
+    chevron.style.transform = _sysCardsOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+    hint.textContent        = _sysCardsOpen ? 'click to collapse' : 'click to expand';
+}
+</script>
+{% endblock %}

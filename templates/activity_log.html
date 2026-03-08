@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Activity Log – IDM System{% endblock %}
+{% block page_title %}Activity Log{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Home</a> / Activity Log{% endblock %}
+
+{% block content %}
+{% set action_icons = {
+    'LOGIN':           ('fa-right-to-bracket', '#60a5fa'),
+    'LOGOUT':          ('fa-right-from-bracket', '#9aa5c0'),
+    'ADD_USER':        ('fa-user-plus', '#4ade80'),
+    'EDIT_USER':       ('fa-pen', '#fbbf24'),
+    'DEACTIVATE_USER': ('fa-ban', '#f87171'),
+    'BATCH_UPLOAD':    ('fa-file-excel', '#34d399'),
+    'CREATE_ADMIN':    ('fa-user-shield', '#a78bfa'),
+    'DELETE_ADMIN':    ('fa-trash', '#f87171'),
+    'TOGGLE_ADMIN':    ('fa-toggle-on', '#fbbf24'),
+    'UPDATE_PROFILE':  ('fa-circle-user', '#60a5fa'),
+    'CHANGE_PASSWORD': ('fa-key', '#fb923c'),
+} %}
+
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">All Activity <span style="background:var(--surface2);padding:2px 10px;border-radius:20px;font-size:0.78rem;color:var(--text-muted);margin-left:8px">Page {{ page }} of {{ total_pages }}</span></span>
+        <div style="font-size:0.78rem;color:var(--text-muted)">Showing last 20 entries per page</div>
+    </div>
+
+    {% if logs %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Action</th>
+                    <th>Admin</th>
+                    <th>Details</th>
+                    <th>Table</th>
+                    <th>Date & Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                {% set icon_info = action_icons.get(log.action, ('fa-circle-info', '#9aa5c0')) %}
+                <tr>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <div style="width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <i class="fas {{ icon_info[0] }}" style="font-size:0.8rem;color:{{ icon_info[1] }}"></i>
+                            </div>
+                            <code style="font-size:0.75rem;color:{{ icon_info[1] }};font-weight:600">{{ log.action }}</code>
+                        </div>
+                    </td>
+                    <td>
+                        {% if log.admin_name %}
+                        <div style="font-weight:600;color:var(--text);font-size:0.85rem">{{ log.admin_name }}</div>
+                        <div style="font-size:0.72rem;color:var(--text-muted)">@{{ log.username }}</div>
+                        {% else %}
+                        <span style="color:var(--text-muted);font-size:0.82rem">System</span>
+                        {% endif %}
+                    </td>
+                    <td style="max-width:300px">
+                        <span style="font-size:0.82rem;color:var(--text-dim)">{{ log.details or '—' }}</span>
+                    </td>
+                    <td>
+                        {% if log.table_name %}
+                        <span style="font-size:0.75rem;background:var(--surface2);padding:2px 8px;border-radius:4px;color:var(--text-muted)">{{ log.table_name }}</span>
+                        {% else %}
+                        <span style="color:var(--text-muted)">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="white-space:nowrap;font-size:0.8rem;color:var(--text-muted)">
+                        {{ log.created_at.strftime('%b %d, %Y') }}<br>
+                        <span style="font-size:0.72rem">{{ log.created_at.strftime('%H:%M:%S') }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div style="padding:16px 22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:center;gap:8px">
+        {% if page > 1 %}
+        <a href="?page={{ page - 1 }}" class="btn btn-ghost btn-sm"><i class="fas fa-chevron-left"></i> Prev</a>
+        {% endif %}
+        {% for p in range(1, total_pages + 1) %}
+        {% if p == page %}
+        <span style="padding:6px 12px;border-radius:8px;background:rgba(0,194,255,0.1);color:var(--accent);font-size:0.85rem;font-weight:600">{{ p }}</span>
+        {% elif p <= 3 or p >= total_pages - 2 or (p >= page - 1 and p <= page + 1) %}
+        <a href="?page={{ p }}" class="btn btn-ghost btn-sm">{{ p }}</a>
+        {% elif p == 4 or p == total_pages - 3 %}
+        <span style="color:var(--text-muted)">…</span>
+        {% endif %}
+        {% endfor %}
+        {% if page < total_pages %}
+        <a href="?page={{ page + 1 }}" class="btn btn-ghost btn-sm">Next <i class="fas fa-chevron-right"></i></a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-clock-rotate-left"></i>
+        <h3>No activity recorded yet</h3>
+        <p>Actions like logins, user changes, and uploads will appear here.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
