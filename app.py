@@ -39,12 +39,12 @@ ALLOWED_EXTENSIONS: frozenset[str] = frozenset({"xlsx", "xls", "csv"})
 app.config["UPLOAD_FOLDER"] = UPLOAD_DIR
 
 # ── DB Config ──────────────────────────────────────────────────────────────────
-DB_CONFIG: dict[str, str | int] = {
-    "host":     "192.168.1.62",
-    "port":     5432,
-    "dbname":   "id_management_db",
-    "user":     "postgres",
-    "password": "123456",   # ← Change this
+DB_CONFIG = {
+    "host":     os.environ.get("DB_HOST", "192.168.1.62"),        # uses Render's DB_HOST
+    "port":     int(os.environ.get("DB_PORT", 5432)),          # uses Render's DB_PORT
+    "dbname":   os.environ.get("DB_NAME", "id_management_db"), # uses Render's DB_NAME
+    "user":     os.environ.get("DB_USER", "postgres"),         # uses Render's DB_USER
+    "password": os.environ.get("DB_PASSWORD", "123456"), # uses Render's DB_PASSWORD
 }
 
 # ── Systems ────────────────────────────────────────────────────────────────────
